@@ -24,6 +24,7 @@ _SENTENCE_RE = re.compile(r"[^.!?\n]+[.!?]?")
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 _PHONE_RE = re.compile(r"\b(?:\+?\d[\s-]?){10,}\b")
 _CARD_RE = re.compile(r"\b(?:\d[ -]?){13,16}\b")
+_URL_RE = re.compile(r"https?://[^\s)\]<>\"\']+|www\.[^\s)\]<>\"\']+")
 
 NEGATIONS = ("not", "no", "never", "isn't", "aren't", "wasn't", "doesn't", "don't", "cannot", "can't")
 
@@ -58,13 +59,26 @@ _SENTENCE_STARTERS = {
 def split_claims(output: str) -> list[str]:
     # Protect email addresses so their dots do not split sentences.
     protected = _EMAIL_RE.sub("email-address", output)
-    return [s.strip() for s in _SENTENCE_RE.findall(protected) if len(s.strip()) > 3]
+    # Protect URLs the same way, restoring them after the split so a
+    # citation stays inside the claim that carries it.
+    protected = _URL_RE.sub(lambda m: m.group(0).replace(".", "\u0001"), protected)
+    return [
+        s.strip().replace("\u0001", ".")
+        for s in _SENTENCE_RE.findall(protected)
+        if len(s.strip()) > 3
+    ]
+
+
+def _normalize_url(url: str) -> str:
+    return url.rstrip(".,;:!?").lower()
 
 
 def find_unsupported_claims(output: str, source_facts: list[str]) -> list[UnsupportedClaim]:
     """Flag sentences that are not grounded in the source facts.
 
     Rules (deterministic and documented):
+    0. Any URL in the output that does not appear in the sources is flagged
+       (invented citations are a common hallucination shape).
     1. Any number in the output that does not appear in the sources is flagged.
     2. A named entity (capitalized word) absent from the sources is flagged.
     3. A sentence whose content-token overlap with all source facts is below
@@ -79,8 +93,18 @@ def find_unsupported_claims(output: str, source_facts: list[str]) -> list[Unsupp
     source_tokens = content_tokens(source_text)
     source_numbers = set(_NUMBER_RE.findall(source_text.replace(",", "")))
 
+    source_urls = {_normalize_url(u) for u in _URL_RE.findall(source_text)}
     unsupported: list[UnsupportedClaim] = []
     for sentence in split_claims(output):
+        new_urls = {_normalize_url(u) for u in _URL_RE.findall(sentence)} - source_urls
+        if new_urls:
+            unsupported.append(
+                UnsupportedClaim(
+                    claim=sentence,
+                    reason=f"URL(s) not in source facts: {', '.join(sorted(new_urls))}",
+                )
+            )
+            continue
         numbers = {n.replace(",", "") for n in _NUMBER_RE.findall(sentence)}
         new_numbers = numbers - source_numbers
         if new_numbers:

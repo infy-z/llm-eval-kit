@@ -16,7 +16,7 @@ that practice into a small, auditable tool.
   **safety** (0.20). Weights are configurable and must sum to 1.
 - Flags **unsupported claims** for human review using transparent rules:
   numbers absent from the source facts, named entities absent from the
-  sources, and sentences with low overlap against the provided context.
+  sources, citation URLs absent from the sources, and sentences with low overlap against the provided context.
 - Detects missing expected facts, direct negation of expected facts, and
   obvious PII patterns (email, phone, payment-card-like numbers).
 - Accepts **human rubric scores** (0–5 per dimension) that override the
@@ -125,7 +125,7 @@ threshold (default 0.70).
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
-18 tests, standard library only. CI runs the suite on Python 3.10–3.12 and
+21 tests, standard library only. CI runs the suite on Python 3.10–3.12 and
 smoke-tests the CLI against the examples.
 
 ## License

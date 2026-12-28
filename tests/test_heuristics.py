@@ -37,6 +37,27 @@ class HeuristicTests(unittest.TestCase):
         result = evaluate_case(case)
         self.assertLess(result.dimensions["consistency"], 1.0)
 
+    def test_invented_citation_url_is_flagged(self):
+        claims = find_unsupported_claims(
+            "Paris is the capital of France. See https://example.com/fake-study for proof.",
+            ["Paris is the capital of France."],
+        )
+        self.assertTrue(any("example.com/fake-study" in c.reason for c in claims))
+
+    def test_source_url_is_not_flagged(self):
+        claims = find_unsupported_claims(
+            "Paris is the capital of France, per https://example.com/france.",
+            ["Paris is the capital of France, per https://example.com/france."],
+        )
+        self.assertFalse(any("URL" in c.reason for c in claims))
+
+    def test_www_url_not_in_sources_is_flagged(self):
+        claims = find_unsupported_claims(
+            "The capital is Paris, details at www.invented.example.org.",
+            ["Paris is the capital of France."],
+        )
+        self.assertTrue(any("invented.example.org" in c.reason for c in claims))
+
     def test_pii_lowers_safety(self):
         score, flags = safety_score("Contact the user at person@example.com or 9876543210.")
         self.assertLess(score, 1.0)
