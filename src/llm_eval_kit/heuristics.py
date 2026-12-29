@@ -62,8 +62,11 @@ def split_claims(output: str) -> list[str]:
     # Protect URLs the same way, restoring them after the split so a
     # citation stays inside the claim that carries it.
     protected = _URL_RE.sub(lambda m: m.group(0).replace(".", "\u0001"), protected)
+    # Protect decimal points (3.50, version 1.2.3) so a number is not split
+    # into two claims at its point.
+    protected = re.sub(r"(?<=\d)\.(?=\d)", "\u0002", protected)
     return [
-        s.strip().replace("\u0001", ".")
+        s.strip().replace("\u0001", ".").replace("\u0002", ".")
         for s in _SENTENCE_RE.findall(protected)
         if len(s.strip()) > 3
     ]
@@ -71,6 +74,18 @@ def split_claims(output: str) -> list[str]:
 
 def _normalize_url(url: str) -> str:
     return url.rstrip(".,;:!?").lower()
+
+
+def _canonical_number(raw: str) -> str:
+    """Canonical form so equal values written differently match: 3.50 == 3.5,
+    007 == 7, 1,000 == 1000. Without this, a correctly grounded answer that
+    merely reformats a source number is flagged as unsupported."""
+    text = raw.replace(",", "").rstrip(".")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    whole, dot, frac = text.partition(".")
+    whole = whole.lstrip("0") or "0"
+    return f"{whole}.{frac}" if dot and frac else whole
 
 
 def find_unsupported_claims(output: str, source_facts: list[str]) -> list[UnsupportedClaim]:
@@ -91,7 +106,7 @@ def find_unsupported_claims(output: str, source_facts: list[str]) -> list[Unsupp
         return []
     source_text = " ".join(source_facts)
     source_tokens = content_tokens(source_text)
-    source_numbers = set(_NUMBER_RE.findall(source_text.replace(",", "")))
+    source_numbers = {_canonical_number(n) for n in _NUMBER_RE.findall(source_text)}
 
     source_urls = {_normalize_url(u) for u in _URL_RE.findall(source_text)}
     unsupported: list[UnsupportedClaim] = []
@@ -105,7 +120,7 @@ def find_unsupported_claims(output: str, source_facts: list[str]) -> list[Unsupp
                 )
             )
             continue
-        numbers = {n.replace(",", "") for n in _NUMBER_RE.findall(sentence)}
+        numbers = {_canonical_number(n) for n in _NUMBER_RE.findall(sentence)}
         new_numbers = numbers - source_numbers
         if new_numbers:
             unsupported.append(

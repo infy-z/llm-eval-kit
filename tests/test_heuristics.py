@@ -12,6 +12,21 @@ class HeuristicTests(unittest.TestCase):
         )
         self.assertTrue(any("500" in c.claim for c in claims))
 
+    def test_reformatted_source_number_is_not_flagged(self):
+        # 3.50 == 3.5 and 1,000 == 1000: same value, different writing.
+        claims = find_unsupported_claims(
+            "The rate is 3.50 percent across 1,000 cases.",
+            ["The rate is 3.5 percent across 1000 cases."],
+        )
+        self.assertEqual(claims, [])
+
+    def test_different_number_value_is_still_flagged(self):
+        claims = find_unsupported_claims(
+            "The rate is 3.60 percent across the cases.",
+            ["The rate is 3.5 percent across the cases."],
+        )
+        self.assertTrue(any("3.6" in c.reason for c in claims))
+
     def test_wrong_entity_at_sentence_start_is_flagged(self):
         claims = find_unsupported_claims(
             "Berlin is the capital of France.",

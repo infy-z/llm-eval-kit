@@ -125,7 +125,7 @@ threshold (default 0.70).
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
-21 tests, standard library only. CI runs the suite on Python 3.10–3.12 and
+23 tests, standard library only. CI runs the suite on Python 3.10–3.12 and
 smoke-tests the CLI against the examples.
 
 ## License
