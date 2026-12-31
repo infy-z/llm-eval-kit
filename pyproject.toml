@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "llm-eval-kit"
-version = "0.1.2"
-description = "Rubric-based LLM output evaluation with hallucination flagging. No API keys required."
+version = "0.2.0"
+description = "Rubric-based LLM output evaluation, hallucination flagging, and LLM-as-a-judge bias audit. No API keys required."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"

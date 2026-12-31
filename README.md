@@ -25,6 +25,10 @@ that practice into a small, auditable tool.
 - Produces an aggregate **Markdown report** and a machine-readable **JSON
   report**: pass rate, mean dimension scores, hallucination rate, and
   per-case results with flagged claims.
+- **Audits an LLM-as-a-judge for bias** (new in v0.2.0): position bias via
+  order-swapped verdicts, verbosity bias via filler-padded answers,
+  self-preference when the judge wrote one answer, and judge–human
+  agreement with Cohen's kappa.
 
 ## Install
 
@@ -91,6 +95,45 @@ def my_judge(case: EvalCase) -> dict[str, float]:
 report = evaluate_cases(load_cases("cases.jsonl"), judge=my_judge)
 ```
 
+## Judge bias audit
+
+If an LLM judges your outputs, audit the judge before trusting its scores.
+Record pairwise verdicts as JSONL — winners name answers (`"A"`, `"B"`, or
+`"tie"`), not positions — then run:
+
+```bash
+llm-eval-kit judge-audit judge-records.jsonl --out judge-report.md --json judge-report.json
+```
+
+```json
+{"id": "q1", "human_winner": "A", "judge_winner": "A", "judge_winner_swapped": "B", "judge_winner_padded": "B", "padded_side": "B", "judge_model": "model-x", "answer_a_model": "model-x", "answer_b_model": "model-y"}
+```
+
+Fields: `id`, `human_winner`, `judge_winner` (required);
+`judge_winner_swapped` (verdict after presenting the pair in reverse order),
+`judge_winner_padded` + `padded_side` (verdict after padding one answer with
+content-free filler), and `judge_model` / `answer_a_model` /
+`answer_b_model` for self-preference. Every check is optional; missing
+fields report as "not measured", never as zero.
+
+The report gives position-swap consistency and first-position win rate,
+verbosity flip rate and padded win-rate gain, self-preference gap against
+human verdicts, and judge–human agreement with Cohen's kappa. Method follows
+the bias checks in Zheng et al., *Judging LLM-as-a-Judge with MT-Bench and
+Chatbot Arena* (2023), where even strong judges changed verdicts when only
+presentation order changed. A worked example ships in
+[examples/judge-records.jsonl](examples/judge-records.jsonl).
+
+Python API:
+
+```python
+from llm_eval_kit import audit_judge, load_judge_records, render_judge_markdown
+
+report = audit_judge(load_judge_records("judge-records.jsonl"))
+print(report.position_consistency, report.cohens_kappa)
+print(render_judge_markdown(report))
+```
+
 ## How scoring works
 
 | Dimension | Deterministic proxy |
@@ -125,7 +168,7 @@ threshold (default 0.70).
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
-23 tests, standard library only. CI runs the suite on Python 3.10–3.12 and
+32 tests, standard library only. CI runs the suite on Python 3.10–3.12 and
 smoke-tests the CLI against the examples.
 
 ## License
