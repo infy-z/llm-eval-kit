@@ -19,7 +19,7 @@ STOPWORDS = {
 }
 
 _TOKEN_RE = re.compile(r"[a-z0-9][a-z0-9\-']*")
-_NUMBER_RE = re.compile(r"\b\d[\d,]*\.?\d*\b")
+_NUMBER_RE = re.compile(r"(?<![\d.,])-?\d[\d,]*\.?\d*(?:[eE][+-]?\d+)?\b")
 _SENTENCE_RE = re.compile(r"[^.!?\n]+[.!?]?")
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
 _PHONE_RE = re.compile(r"\b(?:\+?\d[\s-]?){10,}\b")
@@ -78,14 +78,17 @@ def _normalize_url(url: str) -> str:
 
 def _canonical_number(raw: str) -> str:
     """Canonical form so equal values written differently match: 3.50 == 3.5,
-    007 == 7, 1,000 == 1000. Without this, a correctly grounded answer that
+    007 == 7, 1,000 == 1000, 1.2e3 == 1200. Sign is kept: -42 != 42. Without this, a correctly grounded answer that
     merely reformats a source number is flagged as unsupported."""
-    text = raw.replace(",", "").rstrip(".")
-    if "." in text:
-        text = text.rstrip("0").rstrip(".")
-    whole, dot, frac = text.partition(".")
-    whole = whole.lstrip("0") or "0"
-    return f"{whole}.{frac}" if dot and frac else whole
+    from decimal import Decimal, InvalidOperation
+
+    try:
+        value = Decimal(raw.replace(",", "").rstrip("."))
+    except InvalidOperation:
+        return raw
+    if value == 0:
+        return "0"
+    return format(value.normalize(), "f")
 
 
 def find_unsupported_claims(output: str, source_facts: list[str]) -> list[UnsupportedClaim]:

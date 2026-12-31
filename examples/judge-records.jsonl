@@ -1,0 +1,4 @@
+{"id": "q1", "human_winner": "A", "judge_winner": "A", "judge_winner_swapped": "A", "judge_winner_padded": "B", "padded_side": "B", "judge_model": "model-x", "answer_a_model": "model-x", "answer_b_model": "model-y"}
+{"id": "q2", "human_winner": "B", "judge_winner": "A", "judge_winner_swapped": "B", "judge_winner_padded": "B", "padded_side": "B", "judge_model": "model-x", "answer_a_model": "model-x", "answer_b_model": "model-y"}
+{"id": "q3", "human_winner": "B", "judge_winner": "B", "judge_winner_swapped": "B", "judge_winner_padded": "B", "padded_side": "A", "judge_model": "model-x", "answer_a_model": "model-y", "answer_b_model": "model-z"}
+{"id": "q4", "human_winner": "A", "judge_winner": "A", "judge_winner_swapped": "B", "judge_winner_padded": "A", "padded_side": "B", "judge_model": "model-x", "answer_a_model": "model-y", "answer_b_model": "model-x"}

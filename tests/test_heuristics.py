@@ -27,6 +27,21 @@ class HeuristicTests(unittest.TestCase):
         )
         self.assertTrue(any("3.6" in c.reason for c in claims))
 
+    def test_negative_number_is_not_grounded_by_positive_source(self):
+        # The sign is part of the value: -42 must not match a source 42.
+        claims = find_unsupported_claims(
+            "Revenue fell by -42 units this quarter overall.",
+            ["Revenue rose by 42 units this quarter overall."],
+        )
+        self.assertTrue(any("-42" in c.reason for c in claims))
+
+    def test_scientific_notation_matches_plain_source_value(self):
+        claims = find_unsupported_claims(
+            "The dose was 1.2e3 mg daily for patients.",
+            ["The dose was 1200 mg daily for patients."],
+        )
+        self.assertEqual(claims, [])
+
     def test_wrong_entity_at_sentence_start_is_flagged(self):
         claims = find_unsupported_claims(
             "Berlin is the capital of France.",
